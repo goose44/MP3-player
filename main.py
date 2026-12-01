@@ -136,6 +136,12 @@ for i in range(len(songs)):
     rect = pygame.Rect(queue_x, queue_y + i * row_height, queue_text_width, row_height)
     row_rects.append(rect)
 
+volume = 0.5
+slider_rect = pygame.Rect(0, 0, 120, 10)
+slider_rect.centery = play_button.centery
+slider_rect.x = win_length - 170
+dragging = False
+
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:

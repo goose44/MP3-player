@@ -140,6 +140,7 @@ volume = 0.5
 slider_rect = pygame.Rect(0, 0, 120, 10)
 slider_rect.centery = play_button.centery
 slider_rect.x = win_length - 170
+slider_hit_rect = slider_rect.inflate(0, 20) 
 dragging = False
 
 while running:
@@ -160,12 +161,19 @@ while running:
 
                 elif next_button.collidepoint(event.pos):
                     next_song()
+
                 elif prev_button.collidepoint(event.pos):
                     previous_song()
+
+                elif slider_hit_rect.collidepoint(event.pos):
+                    dragging = True
 
                 for i, rect in enumerate(row_rects):
                     if rect.collidepoint(event.pos):
                         play_song(i)
+
+        elif event.type == pygame.MOUSEBUTTONUP:
+            dragging = False
 
     # continues the song iff finished
     if not pygame.mixer.music.get_busy() and not paused and not stopped:
@@ -258,6 +266,13 @@ while running:
         screen.blit(row_surface, (queue_x, row_y))
         screen.set_clip(None)
     
+    # Volume slide
+    if dragging:
+        mouse_x = pygame.mouse.get_pos()[0]
+        volume = (mouse_x - slider_rect.x) / slider_rect.width
+        volume = max(0, min(1, volume))
+        pygame.mixer.music.set_volume(volume)
+    
     # Progress bar
     played_ms = pygame.mixer.music.get_pos() 
     if stopped or played_ms < 0:
@@ -269,6 +284,17 @@ while running:
     fill_width = int(bar_width * progress)
     if fill_width > 0:
         pygame.draw.rect(screen, GOLD, (bar_x, bar_y, fill_width, bar_height), border_radius=5)
+
+    # Volume bar draw 
+    pygame.draw.rect(screen, GRAY, slider_rect, border_radius=5)
+
+    fill_width = int(slider_rect.width * volume)
+    if fill_width > 0:
+        fill_rect = pygame.Rect(slider_rect.x, slider_rect.y, fill_width, slider_rect.height)
+        pygame.draw.rect(screen, GOLD, fill_rect, border_radius=5)
+
+    knob_x = slider_rect.x + fill_width
+    pygame.draw.circle(screen, WHITE, (knob_x, slider_rect.centery), 9)
 
     pygame.display.flip()
     clock.tick(60)

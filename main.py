@@ -88,6 +88,8 @@ bar_x = 50
 bar_width = win_length - 100
 bar_height = 10
 bar_y = panel_y - 30
+bar_hit_rect = pygame.Rect(bar_x, bar_y, bar_width, bar_height).inflate(0, 20)
+seek_offset = 0  
 
 # Volume slider
 volume = 0.5
@@ -115,13 +117,14 @@ def clean_name(path):
     return os.path.splitext(os.path.basename(path))[0]
 
 def play_song(index):
-    global current_index, paused, stopped, scroll_x, song_length
+    global current_index, paused, stopped, scroll_x, song_length, seek_offset
     current_index = index
     pygame.mixer.music.load(songs[current_index])
     pygame.mixer.music.play(0)
     paused = False
     stopped = False
     scroll_x = 0
+    seek_offset = 0
     song_length = pygame.mixer.Sound(songs[current_index]).get_length()
 
 def next_song():
@@ -146,17 +149,41 @@ def toggle_paused():
             pygame.mixer.music.unpause()
 
 def stop_music():
-    global paused, stopped
+    global paused, stopped, seek_offset
     stopped = not stopped
     if stopped:
         pygame.mixer.music.stop()
         paused = False
     else:
         pygame.mixer.music.play(0)
+        seek_offset = 0
 
 # ============================================================
 # EVENTS AND UPDATE
 # ============================================================
+def format_time(seconds):
+    mins = int(seconds) // 60
+    secs = int(seconds) % 60
+    return f"{mins}:{secs:02d}"
+
+
+def get_position():
+    """Current position in the song, in seconds."""
+    played_ms = pygame.mixer.music.get_pos()
+    if stopped or played_ms < 0:
+        return 0
+    return min(seek_offset + played_ms / 1000, song_length)
+
+
+def seek_to(mouse_x):
+    global seek_offset, paused, stopped
+    fraction = max(0, min(1, (mouse_x - bar_x) / bar_width))
+    target_seconds = fraction * song_length
+    pygame.mixer.music.play(start=target_seconds)
+    seek_offset = target_seconds
+    paused = False
+    stopped = False
+
 def handle_events():
     global running, dragging
     for event in pygame.event.get():
@@ -179,6 +206,8 @@ def handle_events():
                     previous_song()
                 elif slider_hit_rect.collidepoint(event.pos):
                     dragging = True
+                elif bar_hit_rect.collidepoint(event.pos):
+                    seek_to(event.pos[0])
 
                 for i, rect in enumerate(row_rects):
                     if rect.collidepoint(event.pos):
@@ -300,16 +329,17 @@ def draw_queue():
         screen.set_clip(None)
 
 def draw_progress_bar():
-    played_ms = pygame.mixer.music.get_pos()
-    if stopped or played_ms < 0:
-        progress = 0
-    else:
-        progress = min(played_ms / 1000 / song_length, 1)
+    position = get_position()
+    progress = position / song_length
 
     pygame.draw.rect(screen, DARK_GRAY, (bar_x, bar_y, bar_width, bar_height), border_radius=5)
     fill_width = int(bar_width * progress)
     if fill_width > 0:
         pygame.draw.rect(screen, GOLD, (bar_x, bar_y, fill_width, bar_height), border_radius=5)
+
+    time_text = format_time(position) + " / " + format_time(song_length)
+    time_surface = small_font.render(time_text, True, DARK_GRAY)
+    screen.blit(time_surface, (bar_x, bar_y - 28))
 
 
 def draw_volume_slider():

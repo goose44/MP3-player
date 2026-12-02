@@ -1,5 +1,6 @@
 import pygame
 import os
+import math
 
 pygame.init()
 
@@ -56,6 +57,10 @@ prev_button.centerx = play_button.centerx - button_width - button_gap
 circle_radius = 100
 circle_x = win_length // 2
 circle_y = panel_y  // 2
+
+# Spinning record
+angle = 0
+spin_speed = 2
 
 # Texts
 font = pygame.font.SysFont("arial", 36)
@@ -180,9 +185,9 @@ while running:
         next_song()
 
     if paused:
-        circle_color = GRAY
-    else:
         circle_color = WHITE
+    else:
+        circle_color = GOLD
 
     screen.fill(LIGHT_GREEN)
     song_path = songs[current_index]
@@ -203,6 +208,10 @@ while running:
     screen.set_clip(name_box)
     screen.blit(song_surface, (text_x, name_box.y))
     screen.set_clip(None)
+
+    # Spinning if playing
+    if not paused and not stopped:
+        angle = (angle + spin_speed) % 360
 
     # CONTROL BAR
     pygame.draw.rect(screen, DARK_GRAY, (panel_x, panel_y, win_length, panel_height))
@@ -248,7 +257,21 @@ while running:
     ])
 
     # Formula: pygame.draw.circle(surface, color, (x, y), radius)
+    # Circle
     pygame.draw.circle(screen, circle_color, (circle_x, circle_y), circle_radius)
+
+    # Grooves
+    pygame.draw.circle(screen, GRAY, (circle_x, circle_y), circle_radius - 15, 2)
+    pygame.draw.circle(screen, GRAY, (circle_x, circle_y), circle_radius - 30, 2)
+
+    # Center label (turns gray when paused, same as before)
+    pygame.draw.circle(screen, circle_color, (circle_x, circle_y), 35)
+
+    # Orbiting dots
+    for offset in (0, 180):
+        dot_x = circle_x + 60 * math.cos(math.radians(angle + offset))
+        dot_y = circle_y + 60 * math.sin(math.radians(angle + offset))
+        pygame.draw.circle(screen, WHITE, (int(dot_x), int(dot_y)), 5)
 
     # Queueing songs
     pygame.draw.rect(screen, DARK_GRAY, (queue_x - 10, queue_y - 10, queue_width, queue_height), border_radius=15)

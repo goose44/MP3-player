@@ -1,6 +1,7 @@
 import pygame
 import os
 import math
+import random
 
 pygame.init()
 
@@ -61,6 +62,16 @@ circle_x = win_length // 2
 circle_y = panel_y // 2
 angle = 0
 spin_speed = 2
+
+# Visualizer
+num_bars = 8
+vis_bar_width = 20
+vis_gap = 8
+vis_x = 50
+vis_baseline = 400
+vis_max_height = 200
+bar_heights = [5] * num_bars
+bar_targets = [5] * num_bars
 
 # Text
 font = pygame.font.SysFont("arial", 36)
@@ -157,6 +168,26 @@ def stop_music():
     else:
         pygame.mixer.music.play(0)
         seek_offset = 0
+
+def update_visualizer():
+    for i in range(num_bars):
+        if not paused and not stopped:
+            # about 10% of the time, pick a new random target
+            if random.random() < 0.1:
+                bar_targets[i] = random.randint(10, vis_max_height)
+        else:
+            bar_targets[i] = 5
+
+        # ease toward the target
+        bar_heights[i] = bar_heights[i] + (bar_targets[i] - bar_heights[i]) * 0.2
+
+
+def draw_visualizer():
+    for i in range(num_bars):
+        x = vis_x + i * (vis_bar_width + vis_gap)
+        h = int(bar_heights[i])
+        y = vis_baseline - h
+        pygame.draw.rect(screen, GOLD, (x, y, vis_bar_width, h), border_radius=4)
 
 # ============================================================
 # EVENTS AND UPDATE
@@ -358,6 +389,7 @@ def draw_volume_slider():
 while running:
     handle_events()
     update()
+    update_visualizer() 
 
     screen.fill(LIGHT_GREEN)
     draw_title()
@@ -366,6 +398,7 @@ while running:
     draw_queue()
     draw_progress_bar()
     draw_volume_slider()
+    draw_visualizer()
 
     pygame.display.flip()
     clock.tick(60)

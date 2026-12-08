@@ -69,7 +69,7 @@ vis_bar_width = 20
 vis_gap = 8
 vis_x = 50
 vis_baseline = 400
-vis_max_height = 200
+vis_max_height = 150
 bar_heights = [5] * num_bars
 bar_targets = [5] * num_bars
 
@@ -110,12 +110,20 @@ slider_rect.x = win_length - 170
 slider_hit_rect = slider_rect.inflate(0, 20)
 dragging = False
 
+# Shuffle / repeat buttons 
+shuffle_button = pygame.Rect(0, 0, 80, 36)
+repeat_button = pygame.Rect(0, 0, 80, 36)
+shuffle_button.center = (140, play_button.centery)
+repeat_button.center = (230, play_button.centery)
+
 # ============================================================
 # STATE
 # ============================================================
 running = True
 paused = False
 stopped = False
+shuffle = False
+repeat = False
 
 pygame.mixer.music.load(songs[current_index])
 pygame.mixer.music.set_volume(volume)
@@ -138,10 +146,23 @@ def play_song(index):
     seek_offset = 0
     song_length = pygame.mixer.Sound(songs[current_index]).get_length()
 
+def toggle_shuffle():
+    global shuffle
+    shuffle = not shuffle
+
+def toggle_repeat():
+    global repeat
+    repeat = not repeat
+
 def next_song():
-    new_index = current_index + 1
-    if new_index >= len(songs):
-        new_index = 0
+    if shuffle and len(songs) > 1:
+        # pick any song except the current one
+        choices = [i for i in range(len(songs)) if i != current_index]
+        new_index = random.choice(choices)
+    else:
+        new_index = current_index + 1
+        if new_index >= len(songs):
+            new_index = 0
     play_song(new_index)
 
 def previous_song():
@@ -168,26 +189,6 @@ def stop_music():
     else:
         pygame.mixer.music.play(0)
         seek_offset = 0
-
-def update_visualizer():
-    for i in range(num_bars):
-        if not paused and not stopped:
-            # about 10% of the time, pick a new random target
-            if random.random() < 0.1:
-                bar_targets[i] = random.randint(10, vis_max_height)
-        else:
-            bar_targets[i] = 5
-
-        # ease toward the target
-        bar_heights[i] = bar_heights[i] + (bar_targets[i] - bar_heights[i]) * 0.2
-
-
-def draw_visualizer():
-    for i in range(num_bars):
-        x = vis_x + i * (vis_bar_width + vis_gap)
-        h = int(bar_heights[i])
-        y = vis_baseline - h
-        pygame.draw.rect(screen, GOLD, (x, y, vis_bar_width, h), border_radius=4)
 
 # ============================================================
 # EVENTS AND UPDATE
@@ -226,6 +227,10 @@ def handle_events():
                 toggle_paused()
             elif event.key == pygame.K_s:
                 stop_music()
+            elif event.key == pygame.K_h:
+                toggle_shuffle()
+            elif event.key == pygame.K_r:
+                toggle_repeat()
 
         elif event.type == pygame.MOUSEBUTTONDOWN:
             if event.button == 1:
@@ -239,6 +244,10 @@ def handle_events():
                     dragging = True
                 elif bar_hit_rect.collidepoint(event.pos):
                     seek_to(event.pos[0])
+                elif shuffle_button.collidepoint(event.pos):
+                    toggle_shuffle()
+                elif repeat_button.collidepoint(event.pos):
+                    toggle_repeat()
 
                 for i, rect in enumerate(row_rects):
                     if rect.collidepoint(event.pos):
@@ -247,12 +256,27 @@ def handle_events():
         elif event.type == pygame.MOUSEBUTTONUP:
             dragging = False
 
+def update_visualizer():
+    for i in range(num_bars):
+        if not paused and not stopped:
+            # about 10% of the time, pick a new random target
+            if random.random() < 0.1:
+                bar_targets[i] = random.randint(10, vis_max_height)
+        else:
+            bar_targets[i] = 5
+
+        # ease toward the target
+        bar_heights[i] = bar_heights[i] + (bar_targets[i] - bar_heights[i]) * 0.2
+
 def update():
     global angle, volume
 
     # Move to the next song when one finishes
     if not pygame.mixer.music.get_busy() and not paused and not stopped:
-        next_song()
+        if repeat:
+            play_song(current_index)
+        else:
+            next_song()
 
     # Spin the record only while playing
     if not paused and not stopped:
@@ -383,6 +407,23 @@ def draw_volume_slider():
 
     pygame.draw.circle(screen, WHITE, (slider_rect.x + vol_fill_width, slider_rect.centery), 9)
 
+def draw_visualizer():
+    for i in range(num_bars):
+        x = vis_x + i * (vis_bar_width + vis_gap)
+        h = int(bar_heights[i])
+        y = vis_baseline - h
+        pygame.draw.rect(screen, GOLD, (x, y, vis_bar_width, h), border_radius=4)
+
+def draw_mode_buttons():
+    for rect, label, is_on in (
+        (shuffle_button, "Shuffle", shuffle),
+        (repeat_button, "Repeat", repeat),
+    ):
+        color = GOLD if is_on else GRAY
+        pygame.draw.rect(screen, color, rect, border_radius=18)
+        text = small_font.render(label, True, DARK_GRAY)
+        screen.blit(text, text.get_rect(center=rect.center))
+
 # ============================================================
 # MAIN LOOP
 # ============================================================
@@ -399,6 +440,8 @@ while running:
     draw_progress_bar()
     draw_volume_slider()
     draw_visualizer()
+    draw_controls()
+    draw_mode_buttons()
 
     pygame.display.flip()
     clock.tick(60)

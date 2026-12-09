@@ -25,9 +25,15 @@ clock = pygame.time.Clock()
 # PLAYLIST
 # ============================================================
 songs = []
-for name in os.listdir("music"):
-    if name.lower().endswith(".mp3"):
-        songs.append(os.path.join("music", name))
+if os.path.isdir("music"):
+    for name in os.listdir("music"):
+        if name.lower().endswith(".mp3"):
+            songs.append(os.path.join("music", name))
+
+if len(songs) == 0:
+    print("No MP3 files found. Put some in the 'music' folder and run again.")
+    pygame.quit()
+    raise SystemExit
 
 current_index = 0
 song_length = pygame.mixer.Sound(songs[current_index]).get_length()
@@ -80,7 +86,7 @@ text_surface = font.render("My MP3 Player", True, WHITE)
 
 name_box = pygame.Rect(50, 100, 240, 30)
 scroll_x = 0
-scroll_speed = 1
+scroll_speed = 0.5
 
 # Queue
 queue_x = 550
@@ -89,6 +95,7 @@ row_height = 30
 queue_width = 230
 queue_height = 400
 queue_text_width = queue_width - 20
+queue_scroll_x = 0
 
 row_rects = []
 for i in range(len(songs)):
@@ -136,7 +143,7 @@ def clean_name(path):
     return os.path.splitext(os.path.basename(path))[0]
 
 def play_song(index):
-    global current_index, paused, stopped, scroll_x, song_length, seek_offset
+    global current_index, paused, stopped, scroll_x, song_length, seek_offset, queue_scroll_x
     current_index = index
     pygame.mixer.music.load(songs[current_index])
     pygame.mixer.music.play(0)
@@ -144,6 +151,7 @@ def play_song(index):
     stopped = False
     scroll_x = 0
     seek_offset = 0
+    queue_scroll_x = 0
     song_length = pygame.mixer.Sound(songs[current_index]).get_length()
 
 def toggle_shuffle():
@@ -371,6 +379,7 @@ def draw_record():
         pygame.draw.circle(screen, WHITE, (int(dot_x), int(dot_y)), 5)
 
 def draw_queue():
+    global queue_scroll_x
     pygame.draw.rect(screen, DARK_GRAY, (queue_x - 10, queue_y - 10, queue_width, queue_height), border_radius=15)
 
     for i, path in enumerate(songs):
@@ -379,8 +388,17 @@ def draw_queue():
         row_box = pygame.Rect(queue_x, row_y, queue_text_width, row_height)
         row_surface = small_font.render(clean_name(path), True, row_color)
 
+        # Only the playing song scrolls, and only if it's too long
+        if i == current_index and row_surface.get_width() > queue_text_width:
+            queue_scroll_x = queue_scroll_x - scroll_speed
+            if queue_scroll_x < -row_surface.get_width():
+                queue_scroll_x = 0
+            text_x = queue_x + queue_scroll_x
+        else:
+            text_x = queue_x
+
         screen.set_clip(row_box)
-        screen.blit(row_surface, (queue_x, row_y))
+        screen.blit(row_surface, (text_x, row_y))
         screen.set_clip(None)
 
 def draw_progress_bar():
